@@ -162,7 +162,7 @@ function renderRes(){const q=$('ms').value.trim().toLowerCase();$('mn').value=''
  const hits=MEM.filter(m=>m.n.toLowerCase().split(/\s+/).some(w=>w.startsWith(q))||m.n.toLowerCase().startsWith(q)).slice(0,8);
  $('mres').innerHTML=hits.length?hits.map(m=>`<button type="button" data-id="${esc(m.id)}">${esc(m.n)}</button>`).join(''):'<span class="none">No match. Try your first name, or scan the code to pay.</span>';
  $('mres').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('mn').value=b.dataset.id;$('ms').value=b.textContent;$('ms').classList.add('picked');$('mres').innerHTML='';$('m4').focus();bump()})}
-const API='https://script.google.com/macros/s/AKfycbxMpdKvQEcPSUtgecHZmPJrzDadMheT2UgsslWsAErhzz9sVJUyDHbBU3HSQPT-13AFwQ/exec';let cur=null,qty=1,busy=false;
+const API='https://script.google.com/macros/s/AKfycbxMpdKvQEcPSUtgecHZmPJrzDadMheT2UgsslWsAErhzz9sVJUyDHbBU3HSQPT-13AFwQ/exec';let cur=null,qty=1,busy=false,fkey='';
 function bump(){clearTimeout(timer);timer=setTimeout(close,90000);const bar=$('ob');bar.style.transition='none';bar.style.transform='scaleX(1)';requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transition='transform 90s linear';bar.style.transform='scaleX(0)'}))}
 function resetMem(){$('ov').classList.remove('typing');$('mn').value='';$('ms').value='';$('ms').classList.remove('picked');$('mres').innerHTML='';$('m4').value='';qty=1;$('qn').textContent='1';$('mm').textContent='';$('mf').style.display='';$('mk').style.display='none';$('mg').disabled=false;$('mg').textContent='Charge My Card'}
 if(kiosk&&API.startsWith('https://')){fetch(API).then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(!j.members||!j.members.length)return;MEM=j.members;$('mem').classList.add('on');$('ov').classList.add('hasmem');$('mor').style.display='block'}).catch(()=>{})}
@@ -177,14 +177,15 @@ $('qp').onclick=()=>{qty=Math.min(6,qty+1);$('qn').textContent=qty;bump()};
 $('mg').onclick=async()=>{if(busy)return;const cid=$('mn').value,l4=$('m4').value;
  if(!cid){$('mm').textContent='Type your name, then tap it.';return}if(!/^\d{4}$/.test(l4)){$('mm').textContent='Enter the last 4 digits of your phone number.';return}
  busy=true;$('mg').disabled=true;$('mg').textContent='Charging...';$('mm').textContent='';bump();
- try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({cid,last4:l4,item:cur.k,qty})});const j=await r.json();
+ const ac=new AbortController();const to=setTimeout(()=>ac.abort(),20000);
+try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({cid,last4:l4,item:cur.k,qty,key:fkey}),signal:ac.signal});clearTimeout(to);const j=await r.json();
   if(j.ok){$('mf').style.display='none';$('mk').style.display='block';$('mk').innerHTML=`<b>Thanks, ${(j.first||'').replace(/</g,'')}!</b>${f(j.amount/100)} was charged to your card on file (tax included). Your receipt is on its way by email.`;clearTimeout(timer);timer=setTimeout(close,7000)}
   else{$('mm').textContent=j.error||'That didn\'t go through. Scan the code to pay instead.';$('mg').disabled=false;$('mg').textContent='Charge My Card'}}
- catch(e){$('mm').textContent='That didn\'t go through. Scan the code to pay instead.';$('mg').disabled=false;$('mg').textContent='Charge My Card'}
+ catch(e){clearTimeout(to);$('mm').textContent=e&&e.name==='AbortError'?'This is taking too long. Tap Charge My Card again to finish. You will never be charged twice.':'That didn\'t go through. Scan the code to pay instead.';$('mg').disabled=false;$('mg').textContent='Charge My Card'}
  busy=false};
 
 function close(){$('ov').classList.remove('on');clearTimeout(timer);resetMem()}
-document.querySelectorAll('button.item').forEach(b=>b.onclick=()=>{const d=D[b.dataset.i];cur=d;resetMem();
+document.querySelectorAll('button.item').forEach(b=>b.onclick=()=>{const d=D[b.dataset.i];cur=d;resetMem();fkey=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
  $('on').textContent=d.n;$('op').innerHTML=f(d.p)+(d.ex?'<span class="pt">plus tax</span>':'');$('ot').textContent='';$('oq').innerHTML=d.q;$('oh').href=d.u;$('ov').classList.add('on');
  const bar=$('ob');bar.style.transition='none';bar.style.transform='scaleX(1)';requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transition='transform 90s linear';bar.style.transform='scaleX(0)'}));
  clearTimeout(timer);timer=setTimeout(close,90000)});
